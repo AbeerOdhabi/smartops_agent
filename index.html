@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartOps AI Agent</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #0a0f24, #000);
+      color: #fff;
+      text-align: center;
+      padding-top: 80px;
+    }
+
+    .container {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 15px;
+      width: 420px;
+      margin: auto;
+      padding: 25px;
+      box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+    }
+
+    textarea {
+      width: 100%;
+      height: 100px;
+      border-radius: 10px;
+      border: none;
+      padding: 10px;
+      font-size: 16px;
+      resize: none;
+    }
+
+    button {
+      background: #39ff14;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 25px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 15px;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #00e600;
+      transform: scale(1.05);
+    }
+
+    .result {
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 10px;
+      padding: 15px;
+      margin-top: 20px;
+      text-align: left;
+      font-size: 15px;
+      color: #d8f3dc;
+    }
+
+    .error {
+      color: #ff4d4d;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>SmartOps AI Agent</h1>
+    <p>Paste any text to analyze (sentiment • keywords • summary)</p>
+    <textarea id="textInput" placeholder="Type something here..."></textarea>
+    <br />
+    <button id="analyzeBtn">Analyze</button>
+    <div id="resultBox" class="result"></div>
+    <p id="errorMsg" class="error"></p>
+  </div>
+
+  <script>
+    const API_BASE = " https://4645217691a2.ngrok-free.app";// 🔗 رابط ngrok الخاص بك
+
+    document.getElementById("analyzeBtn").addEventListener("click", async () => {
+      const text = document.getElementById("textInput").value.trim();
+      const resultBox = document.getElementById("resultBox");
+      const errorMsg = document.getElementById("errorMsg");
+      resultBox.innerHTML = "";
+      errorMsg.textContent = "";
+
+      if (!text) {
+        errorMsg.textContent = "⚠️ Please enter some text first!";
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_BASE}/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+
+        if (!response.ok) throw new Error("Server error");
+
+        const data = await response.json();
+
+        // ✅ عرض النتائج بطريقة منظمة
+        resultBox.innerHTML = `
+          <h3>Analysis Result:</h3>
+          🧠 <b>Sentiment:</b> ${data.analysis.sentiment} <br>
+          🔤 <b>Word Count:</b> ${data.analysis.word_count} <br>
+          📄 <b>Summary:</b> ${data.analysis.summary}
+        `;
+      } catch (error) {
+        console.error("Error:", error);
+        errorMsg.textContent = "❌ Error: Failed to fetch or connect to backend.";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,59 +1,68 @@
+# backend/app.py
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import boto3
-import json
+from typing import Dict
 
-# إنشاء تطبيق FastAPI
-app = FastAPI(
-    title="SmartOps Agent API",
-    description="AI-powered automation agent for business operations",
-    version="1.0"
+app = FastAPI(title="SmartOps API")
+
+# ✅ السماح للـ Flutter بالاتصال (يحل مشكلة 405)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # يسمح لكل المصادر أثناء التطوير
+    allow_credentials=True,
+    allow_methods=["*"],  # يشمل OPTIONS
+    allow_headers=["*"],  # يشمل Content-Type
 )
 
-# نموذج البيانات الذي نستقبله من المستخدم
-class TextRequest(BaseModel):
+# نموذج الطلب من Flutter
+class AnalyzeRequest(BaseModel):
     text: str
 
-# واجهة بسيطة لفحص حالة السيرفر
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+# نموذج الرد
+class AnalyzeResponse(BaseModel):
+    sentiment: str
+    score: float
+    word_count: int
+    summary: str
+    provider: str
+    model: str
+    region: str
 
-# واجهة تحليل نصوص بسيطة (محلية)
-@app.post("/analyze")
-def analyze_text(request: TextRequest):
-    user_text = request.text
-    word_count = len(user_text.split())
-    response = {
-        "original_text": user_text,
-        "word_count": word_count,
-        "analysis": "This text is positive and informative 😃✨"
-    }
-    return response
+@app.get("/")
+def home() -> Dict[str, str]:
+    return {"message": "SmartOps API is running ✅"}
 
+@app.post("/analyze", response_model=AnalyzeResponse)
+def analyze(req: AnalyzeRequest):
+    text = (req.text or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="text is required")
 
-# --------- واجهة جديدة تستخدم AWS Bedrock -------------
-@app.post("/analyze-ai")
-def analyze_text_with_ai(task: TextRequest):
-    text = task.text
-    try:
-        # إنشاء عميل لخدمة Bedrock
-        bedrock = boto3.client(service_name="bedrock-runtime", region_name="us-east-1")
+    # 🔹 منطق بسيط لتحليل المشاعر
+    positives = ["good", "great", "excellent", "happy", "love", "awesome"]
+    negatives = ["bad", "sad", "hate", "angry", "terrible", "awful"]
 
-        # نستخدم نموذج Titan لتحليل النصوص
-        prompt = f"Analyze the following text and describe its sentiment and meaning:\n\n{text}"
+    tlow = text.lower()
+    pos_hits = sum(w in tlow for w in positives)
+    neg_hits = sum(w in tlow for w in negatives)
 
-        response = bedrock.invoke_model(
-            modelId="amazon.titan-text-lite-v1",
-            contentType="application/json",
-            accept="application/json",
-            body=json.dumps({"inputText": prompt})
-        )
+    if pos_hits > neg_hits:
+        label, score = "POSITIVE", 0.9
+    elif neg_hits > pos_hits:
+        label, score = "NEGATIVE", 0.9
+    else:
+        label, score = "NEUTRAL", 0.5
 
-        result = json.loads(response["body"].read())
-        output_text = result["results"][0]["outputText"]
+    words = len(text.split())
+    summary = f"This text contains {words} words and seems {label.lower()}."
 
-        return {"ai_analysis": output_text}
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    return AnalyzeResponse(
+        sentiment=label,
+        score=round(score, 4),
+        word_count=words,
+        summary=summary,
+        provider="rule_based",
+        model="simple-v1",
+        region="local",
+    )
