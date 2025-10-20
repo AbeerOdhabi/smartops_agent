@@ -1,68 +1,74 @@
 # backend/app.py
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Dict
+import os
+import json
+import boto3
 
-app = FastAPI(title="SmartOps API")
+app = FastAPI(title="SmartOps Bedrock API")
 
-# ✅ السماح للـ Flutter بالاتصال (يحل مشكلة 405)
+# السماح للفرونت إند (Chrome/Flutter Web) بالاتصال بدون مشاكل CORS/OPTIONS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # يسمح لكل المصادر أثناء التطوير
+    allow_origins=["*"],        # لو تبين تقيّديه لاحقًا، حطي دومين ngrok فقط
     allow_credentials=True,
-    allow_methods=["*"],  # يشمل OPTIONS
-    allow_headers=["*"],  # يشمل Content-Type
+    allow_methods=["*"],        # يشمل OPTIONS علشان ما يطلع 405
+    allow_headers=["*"],
 )
 
-# نموذج الطلب من Flutter
-class AnalyzeRequest(BaseModel):
-    text: str
-
-# نموذج الرد
-class AnalyzeResponse(BaseModel):
-    sentiment: str
-    score: float
-    word_count: int
-    summary: str
-    provider: str
-    model: str
-    region: str
-
 @app.get("/")
-def home() -> Dict[str, str]:
-    return {"message": "SmartOps API is running ✅"}
+def home():
+    return {"message": "SmartOps Bedrock API is running", "status": "ok"}
 
-@app.post("/analyze", response_model=AnalyzeResponse)
-def analyze(req: AnalyzeRequest):
-    text = (req.text or "").strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="text is required")
+@app.post("/analyze")
+async def analyze_text(request: Request):
+    try:
+        body = await request.json()
+        text = (body.get("text") or "").strip()
+        if not text:
+            return {"error": "Text is empty."}
 
-    # 🔹 منطق بسيط لتحليل المشاعر
-    positives = ["good", "great", "excellent", "happy", "love", "awesome"]
-    negatives = ["bad", "sad", "hate", "angry", "terrible", "awful"]
+        # قراءة الإعدادات من .env (تأكدي إنها موجودة)
+        region = os.getenv("AWS_REGION", "us-east-1")
+        aws_access_key_id = os.getenv("AWS_ACCESS_KEY_ID")
+        aws_secret_access_key = os.getenv("AWS_SECRET_ACCESS_KEY")
 
-    tlow = text.lower()
-    pos_hits = sum(w in tlow for w in positives)
-    neg_hits = sum(w in tlow for w in negatives)
+        # عميل Bedrock Runtime
+        bedrock = boto3.client(
+            service_name="bedrock-runtime",
+            region_name=region,
+            aws_access_key_id=aws_access_key_id,
+            aws_secret_access_key=aws_secret_access_key,
+        )
 
-    if pos_hits > neg_hits:
-        label, score = "POSITIVE", 0.9
-    elif neg_hits > pos_hits:
-        label, score = "NEGATIVE", 0.9
-    else:
-        label, score = "NEUTRAL", 0.5
+        # طلب للنموذج Titan Lite
+        model_id = "amazon.titan-text-lite-v1"
+        payload = {"inputText": text}
 
-    words = len(text.split())
-    summary = f"This text contains {words} words and seems {label.lower()}."
+        response = bedrock.invoke_model(
+            modelId=model_id,
+            body=json.dumps(payload),
+        )
 
-    return AnalyzeResponse(
-        sentiment=label,
-        score=round(score, 4),
-        word_count=words,
-        summary=summary,
-        provider="rule_based",
-        model="simple-v1",
-        region="local",
-    )
+        data = json.loads(response["body"].read())
+
+        # استخراج نص مختصر لو موجود
+        pretty = None
+        if isinstance(data, dict):
+            if "results" in data and data["results"]:
+                pretty = data["results"][0].get("outputText")
+            else:
+                # fallback لبعض الصيغ
+                pretty = data.get("outputText") or data.get("completion") or None
+
+        return {
+            "input": text,
+            "provider": "aws-bedrock",
+            "model": model_id,
+            "raw": data,         # النتيجة الخام من Bedrock
+            "pretty": pretty,    # نص مختصر جاهز للعرض
+        }
+
+    except Exception as e:
+        # إرجاع الخطأ للواجهة ليسهل التشخيص
+        return {"error": str(e)}
