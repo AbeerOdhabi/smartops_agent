@@ -1,90 +1,236 @@
-# 🤖 SmartOps Agent
+# SmartOps AI Assistant
 
-SmartOps Agent is an AI-powered assistant that analyzes user text (sentiment or intent) using **FastAPI** as a backend and **Flutter** as a frontend.  
-The system connects locally via **ngrok** and is ready for deployment on **AWS Bedrock** for intelligent text analysis.
-
----
-
-## ⚙️ Backend Setup (FastAPI)
-
-### 1️⃣ Create and Activate Virtual Environment
-```powershell
-cd D:\SmartOps_Agent
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-2️⃣ Install Dependencies
-
-pip install -r backend\requirements.txt
-
-3️⃣ Add Environment Variables
-
-Create a file named .env inside backend/ and add:
-
-USE_BEDROCK=true
-AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY=YOUR_SECRET_ACCESS_KEY
-AWS_REGION=us-east-1
-NGROK_URL=https://your-ngrok-url.ngrok-free.app
-
-4️⃣ Run the Server
-
-python -m uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
-
-Access API docs at 👉 http://127.0.0.1:8000/docs
-
+AI-powered Retrieval-Augmented Generation (RAG) system for answering company policy and meeting questions using local documents.
 
 ---
 
-💻 Frontend Setup (Flutter)
+# Overview
 
-1️⃣ Configure API URL
+SmartOps is a local AI assistant built with Retrieval-Augmented Generation (RAG).
 
-In lib/main.dart, update:
+Instead of relying only on a Large Language Model (LLM), SmartOps retrieves relevant company documents using FAISS vector search before generating an answer.
 
-static const String apiUrl = "https://your-ngrok-url.ngrok-free.app/analyze";
+The system is designed to reduce hallucinations by combining:
 
-2️⃣ Run the Flutter App
-
-flutter pub get
-flutter run -d chrome
-
-
----
-
-☁️ Future Deployment
-
-SmartOps Agent will integrate with AWS Bedrock to analyze text using foundation models such as Titan Text Lite for semantic understanding.
-
+- Semantic Search
+- Embeddings
+- Local Vector Database
+- FLAN-T5 Large Language Model
+- Similarity Guardrail
+- FastAPI REST API
 
 ---
 
-🧠 Tech Stack
+# Features
 
-Frontend: Flutter (Web)
-
-Backend: FastAPI (Python)
-
-AI Model: AWS Bedrock (Titan Text)
-
-Integration: ngrok / RESTful API
-
-
-
----
-
-🛡️ Security Notes
-
-.env file is excluded from GitHub.
-
-AWS credentials are stored securely in environment variables.
-
-
+- Local RAG Pipeline
+- FAISS Vector Search
+- Sentence Transformer Embeddings
+- Local FLAN-T5 Model
+- FastAPI REST API
+- Swagger Documentation
+- Similarity Threshold Guardrail
+- Request Monitoring
+- CSV Logging
+- Evaluation Script
+- Latency Measurement
 
 ---
 
-👩‍💻 Author
+# Architecture
 
-Abeer Odhabi
-Computer Scientist | AI Developer | Passionate about Applied AI
-GitHub: AbeerEngineer405
+```text
+                User
+                  │
+                  ▼
+            FastAPI API
+                  │
+                  ▼
+        Sentence Transformer
+           (Embeddings)
+                  │
+                  ▼
+             FAISS Search
+                  │
+                  ▼
+        Retrieved Documents
+                  │
+                  ▼
+     Similarity Threshold Check
+                  │
+        ┌─────────┴─────────┐
+        │                   │
+Similarity Good       Similarity Poor
+        │                   │
+        ▼                   ▼
+    FLAN-T5 LLM      I don't have enough
+                           information
+        │
+        ▼
+      Answer
+        │
+        ▼
+ CSV Monitoring Logs
+```
+
+---
+
+# Technologies
+
+| Technology | Purpose |
+|------------|----------|
+| Python | Programming Language |
+| FastAPI | REST API |
+| FAISS | Vector Database |
+| Sentence Transformers | Embeddings |
+| FLAN-T5 | Local LLM |
+| Transformers | HuggingFace Models |
+| Uvicorn | API Server |
+
+---
+
+# Project Structure
+
+```
+backend/
+
+│
+
+├── knowledge_base/
+
+├── vector_store/
+
+├── app.py
+
+├── rag_core.py
+
+├── rag_loader.py
+
+├── retriever.py
+
+├── rag_qa.py
+
+├── evaluation.py
+
+├── evaluation_questions.json
+
+├── logs/
+
+└── requests_log.csv
+```
+
+---
+
+# API Example
+
+POST
+
+```
+/analyze
+```
+
+Request
+
+```json
+{
+    "text":"Can employees work remotely?"
+}
+```
+
+Response
+
+```json
+{
+    "question":"Can employees work remotely?",
+    "answer":"Yes",
+    "sources":[
+        "Company_Policy.pdf"
+    ],
+    "latency_seconds":0.84,
+    "similarity_distance":0.43
+}
+```
+
+---
+
+# Evaluation
+
+The project includes an automatic evaluation script.
+
+Metrics:
+
+- Accuracy
+- Latency
+- Pass / Fail
+- Ground Truth Comparison
+
+Run
+
+```bash
+python evaluation.py
+```
+
+---
+
+# Monitoring
+
+Each request is automatically logged.
+
+Stored information:
+
+- Timestamp
+- User Question
+- Generated Answer
+- Retrieved Sources
+- Response Latency
+
+Logs are stored inside:
+
+```
+logs/requests_log.csv
+```
+
+---
+
+# Hallucination Prevention
+
+The system reduces hallucinations using:
+
+- Retrieval-Augmented Generation (RAG)
+- Similarity Threshold Guardrail
+- Context-only Prompting
+- Local Knowledge Base
+
+If similarity is below the threshold, SmartOps returns:
+
+```
+I don't have enough information.
+```
+
+---
+
+# Future Improvements
+
+- Cross Encoder Re-ranking
+- Hybrid Search
+- Conversation Memory
+- Authentication
+- Docker Deployment
+- Cloud Deployment
+- Admin Dashboard
+
+---
+
+# Author
+
+Abeer Ahmed ODHABI
+
+AI Engineer
+
+GitHub
+
+https://github.com/AbeerEngineer405
+
+LinkedIn
+
+https://www.linkedin.com/in/abeer-ahmed-17741a284/
