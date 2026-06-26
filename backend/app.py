@@ -1,74 +1,102 @@
-# backend/app.py
-from fastapi import FastAPI, Request
+# ==========================================
+# استيراد المكتبات
+# ==========================================
+
+# FastAPI لإنشاء API
+from fastapi import FastAPI
+
+# CORS للسماح للواجهة الأمامية بالاتصال بالـ API
 from fastapi.middleware.cors import CORSMiddleware
-import os
-import json
-import boto3
 
-app = FastAPI(title="SmartOps Bedrock API")
+# BaseModel عشان نحدد شكل البيانات القادمة من المستخدم
+from pydantic import BaseModel
 
-# السماح للفرونت إند (Chrome/Flutter Web) بالاتصال بدون مشاكل CORS/OPTIONS
+# استيراد دالة RAG التي بنيناها في rag_core.py
+from rag_core import ask_smartops
+
+
+# ==========================================
+# إنشاء تطبيق FastAPI
+# ==========================================
+
+app = FastAPI(
+    title="SmartOps Local RAG API"
+)
+
+
+# ==========================================
+# إعدادات CORS
+# ==========================================
+
+# تسمح لأي Frontend يتصل بالـ API
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],        # لو تبين تقيّديه لاحقًا، حطي دومين ngrok فقط
+    allow_origins=["*"],
     allow_credentials=True,
-    allow_methods=["*"],        # يشمل OPTIONS علشان ما يطلع 405
+    allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
+# ==========================================
+# تحديد شكل الطلب القادم
+# ==========================================
+
+# المستخدم سيرسل JSON بهذا الشكل:
+# {
+#   "text": "What is the company policy?"
+# }
+
+class QuestionRequest(BaseModel):
+
+    # text هو السؤال القادم من المستخدم
+    text: str
+
+
+# ==========================================
+# الصفحة الرئيسية
+# ==========================================
+
 @app.get("/")
 def home():
-    return {"message": "SmartOps Bedrock API is running", "status": "ok"}
+
+    # هذا فقط اختبار أن السيرفر شغال
+    return {
+        "message": "SmartOps Local RAG API is running",
+        "status": "ok"
+    }
+
+
+# ==========================================
+# Endpoint تحليل السؤال
+# ==========================================
 
 @app.post("/analyze")
-async def analyze_text(request: Request):
+async def analyze_text(request: QuestionRequest):
+
     try:
-        body = await request.json()
-        text = (body.get("text") or "").strip()
-        if not text:
-            return {"error": "Text is empty."}
 
-        # قراءة الإعدادات من .env (تأكدي إنها موجودة)
-        region = os.getenv("AWS_REGION", "us-east-1")
-        aws_access_key_id = os.getenv("AWS_ACCESS_KEY_ID")
-        aws_secret_access_key = os.getenv("AWS_SECRET_ACCESS_KEY")
+        # أخذ السؤال من JSON
+        question = request.text.strip()
 
-        # عميل Bedrock Runtime
-        bedrock = boto3.client(
-            service_name="bedrock-runtime",
-            region_name=region,
-            aws_access_key_id=aws_access_key_id,
-            aws_secret_access_key=aws_secret_access_key,
+        # إذا السؤال فاضي نرجع خطأ
+        if not question:
+
+            return {
+                "error": "Text is empty."
+            }
+
+        # إرسال السؤال إلى نظام RAG
+        result = ask_smartops(
+            question
         )
 
-        # طلب للنموذج Titan Lite
-        model_id = "amazon.titan-text-lite-v1"
-        payload = {"inputText": text}
-
-        response = bedrock.invoke_model(
-            modelId=model_id,
-            body=json.dumps(payload),
-        )
-
-        data = json.loads(response["body"].read())
-
-        # استخراج نص مختصر لو موجود
-        pretty = None
-        if isinstance(data, dict):
-            if "results" in data and data["results"]:
-                pretty = data["results"][0].get("outputText")
-            else:
-                # fallback لبعض الصيغ
-                pretty = data.get("outputText") or data.get("completion") or None
-
-        return {
-            "input": text,
-            "provider": "aws-bedrock",
-            "model": model_id,
-            "raw": data,         # النتيجة الخام من Bedrock
-            "pretty": pretty,    # نص مختصر جاهز للعرض
-        }
+        # إرجاع النتيجة للمستخدم
+        return result
 
     except Exception as e:
-        # إرجاع الخطأ للواجهة ليسهل التشخيص
-        return {"error": str(e)}
+
+        # إرجاع أي خطأ يظهر أثناء التشغيل
+        return {
+            "error": str(e)
+        }

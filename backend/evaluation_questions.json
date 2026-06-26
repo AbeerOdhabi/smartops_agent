@@ -1,0 +1,18 @@
+[
+  {
+    "question": "How many annual leave days do employees receive?",
+    "expected": "21"
+  },
+  {
+    "question": "What are the working hours?",
+    "expected": "Sunday to Thursday, 9:00 AM to 5:00 PM"
+  },
+  {
+    "question": "Can employees work remotely?",
+    "expected": "Yes"
+  },
+  {
+    "question": "When is the next meeting?",
+    "expected": "June 17, 2026"
+  }
+]
