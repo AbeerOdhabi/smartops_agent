@@ -1,5 +1,8 @@
-.env
+# Ignore generated test logs
+smartops_agent/tests/test_requests_log.csv
+
+/tests/test_requests_log.csv
+
 __pycache__/
-*.pyc
-logs/
-vector_store/
+*.py[cod]
+/logs/

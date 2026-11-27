@@ -234,3 +234,50 @@ https://github.com/AbeerEngineer405
 LinkedIn
 
 https://www.linkedin.com/in/abeer-ahmed-17741a284/
+
+---
+## Setup & Installation
+```bash
+# Clone the repository (if not already cloned)
+git clone <repo-url>
+cd smartops_agent
+
+# Create a virtual environment
+python -m venv venv
+venv\Scripts\activate   # on Windows PowerShell
+# or: source venv/bin/activate  # on Unix
+
+# Upgrade pip and install dependencies
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+# Optional dev tools for linting and testing
+pip install pytest ruff black
+```
+
+## Configuration
+Copy the example file and edit as needed:
+```bash
+cp backend/.env.example backend/.env
+# Edit backend/.env to add any real tokens if you plan to use external services.
+```
+The example contains only safe placeholder values and will be ignored by Git because `.env` is listed in `.gitignore`.
+
+## Running the Service
+```bash
+uvicorn backend.app:app --reload
+```
+The API will be available at `http://127.0.0.1:8000` with Swagger UI at `/docs`.
+
+## Testing
+```bash
+pytest -q
+```
+All tests run with mocked heavy dependencies, so no large model downloads are required.
+
+## Linting & Formatting
+```bash
+ruff .   # lint
+black --check .   # formatting check
+```
+These commands are also executed by the GitHub Actions CI workflow.
+---

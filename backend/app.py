@@ -12,16 +12,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 # استيراد دالة RAG التي بنيناها في rag_core.py
-from rag_core import ask_smartops
-
+from .rag_core import ask_smartops
 
 # ==========================================
 # إنشاء تطبيق FastAPI
 # ==========================================
 
-app = FastAPI(
-    title="SmartOps Local RAG API"
-)
+app = FastAPI(title="SmartOps Local RAG API")
 
 
 # ==========================================
@@ -47,8 +44,8 @@ app.add_middleware(
 #   "text": "What is the company policy?"
 # }
 
-class QuestionRequest(BaseModel):
 
+class QuestionRequest(BaseModel):
     # text هو السؤال القادم من المستخدم
     text: str
 
@@ -57,46 +54,31 @@ class QuestionRequest(BaseModel):
 # الصفحة الرئيسية
 # ==========================================
 
+
 @app.get("/")
 def home():
 
     # هذا فقط اختبار أن السيرفر شغال
-    return {
-        "message": "SmartOps Local RAG API is running",
-        "status": "ok"
-    }
+    return {"message": "SmartOps Local RAG API is running", "status": "ok"}
 
 
 # ==========================================
 # Endpoint تحليل السؤال
 # ==========================================
 
+
 @app.post("/analyze")
 async def analyze_text(request: QuestionRequest):
 
-    try:
+    # أخذ السؤال من JSON
+    question = request.text.strip()
 
-        # أخذ السؤال من JSON
-        question = request.text.strip()
+    # إذا السؤال فاضي نرجع خطأ
+    if not question:
+        return {"error": "Text is empty."}
 
-        # إذا السؤال فاضي نرجع خطأ
-        if not question:
+    # إرسال السؤال إلى نظام RAG
+    result = ask_smartops(question)
 
-            return {
-                "error": "Text is empty."
-            }
-
-        # إرسال السؤال إلى نظام RAG
-        result = ask_smartops(
-            question
-        )
-
-        # إرجاع النتيجة للمستخدم
-        return result
-
-    except Exception as e:
-
-        # إرجاع أي خطأ يظهر أثناء التشغيل
-        return {
-            "error": str(e)
-        }
+    # إرجاع النتيجة للمستخدم
+    return result

@@ -4,7 +4,6 @@ import json
 # استيراد دالة RAG التي تجيب على السؤال
 from rag_core import ask_smartops
 
-
 # ==========================================
 # تحميل أسئلة التقييم
 # ==========================================
@@ -26,7 +25,6 @@ correct = 0
 # ==========================================
 
 for test in test_cases:
-
     question = test["question"]
     expected = test["expected"]
 
