@@ -1,15 +1,14 @@
 # البحث داخل FAISS
-import faiss
-
 # تحميل النصوص المحفوظة
 import pickle
+
+import faiss
 
 # تحويل السؤال إلى Embedding
 from sentence_transformers import SentenceTransformer
 
 # تحميل موديل FLAN-T5 بطريقة مباشرة
-from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 # تحميل FAISS index
 index = faiss.read_index("vector_store/index.faiss")
@@ -58,10 +57,7 @@ Answer:
 inputs = tokenizer(prompt, return_tensors="pt", truncation=True)
 
 # توليد الإجابة
-outputs = llm_model.generate(
-    **inputs,
-    max_new_tokens=80
-)
+outputs = llm_model.generate(**inputs, max_new_tokens=80)
 
 # تحويل النتيجة من Tokens إلى نص
 answer = tokenizer.decode(outputs[0], skip_special_tokens=True)

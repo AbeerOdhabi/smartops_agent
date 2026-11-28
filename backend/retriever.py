@@ -1,5 +1,6 @@
-import faiss
 import pickle
+
+import faiss
 from sentence_transformers import SentenceTransformer
 
 # تحميل قاعدة البيانات

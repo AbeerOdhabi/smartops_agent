@@ -8,7 +8,9 @@ AI-powered Retrieval-Augmented Generation (RAG) system for answering company pol
 
 SmartOps is a local AI assistant built with Retrieval-Augmented Generation (RAG).
 
-Instead of relying only on a Large Language Model (LLM), SmartOps retrieves relevant company documents using FAISS vector search before generating an answer.
+Instead of relying only on a Large Language Model (LLM), SmartOps retrieves
+relevant local documents using FAISS or a pure-NumPy vector backend before
+generating an answer.
 
 The system is designed to reduce hallucinations by combining:
 
@@ -24,7 +26,7 @@ The system is designed to reduce hallucinations by combining:
 # Features
 
 - Local RAG Pipeline
-- FAISS Vector Search
+- FAISS or pure-NumPy vector search
 - Sentence Transformer Embeddings
 - Local FLAN-T5 Model
 - FastAPI REST API
@@ -34,6 +36,7 @@ The system is designed to reduce hallucinations by combining:
 - CSV Logging
 - Evaluation Script
 - Latency Measurement
+- Pure-NumPy vector backend for environments without FAISS native libraries
 
 ---
 
@@ -50,7 +53,7 @@ The system is designed to reduce hallucinations by combining:
            (Embeddings)
                   │
                   ▼
-             FAISS Search
+       FAISS / NumPy Search
                   │
                   ▼
         Retrieved Documents
@@ -82,6 +85,7 @@ Similarity Good       Similarity Poor
 | Python | Programming Language |
 | FastAPI | REST API |
 | FAISS | Vector Database |
+| NumPy | Optional pure-Python vector search backend |
 | Sentence Transformers | Embeddings |
 | FLAN-T5 | Local LLM |
 | Transformers | HuggingFace Models |
@@ -110,7 +114,7 @@ backend/
 
 ├── rag_qa.py
 
-├── evaluation.py
+├── evaluate.py
 
 ├── evaluation_questions.json
 
@@ -164,11 +168,21 @@ Metrics:
 - Pass / Fail
 - Ground Truth Comparison
 
-Run
+Run from the repository root:
 
 ```bash
-python evaluation.py
+python -m backend.evaluate
 ```
+
+The API requires a generated local `vector_store/` artifact. Generate the
+FAISS artifacts from the checked-in PDFs with:
+
+```bash
+python backend/rag_loader.py
+```
+
+For environments without FAISS, set `SMARTOPS_VECTOR_BACKEND=numpy` and
+provide the NumPy vector-store artifacts expected by `backend/numpy_backend.py`.
 
 ---
 
@@ -189,6 +203,17 @@ Logs are stored inside:
 ```
 logs/requests_log.csv
 ```
+
+The committed application audit log contains only sanitized metadata. Generated
+logs, vector stores, caches, and environment files are ignored by Git.
+
+## Verification status
+
+The current local verification passes **Ruff and 21 Pytest tests**. Tests cover
+the FastAPI boundary, error handling, lazy resource caching, guardrails,
+NumPy vector loading/search, and request logging. A full model-backed inference
+run depends on the local embedding/FLAN-T5 model downloads and generated
+vector-store artifacts; it was not claimed as part of the lightweight test run.
 
 ---
 
@@ -221,16 +246,57 @@ I don't have enough information.
 
 ---
 
-# Author
+# Maintainer
 
-Abeer Ahmed Odhabi
+[Abeer Odhabi](https://github.com/AbeerOdhabi)
 
-AI Engineer
+---
+## Setup & Installation
+```bash
+# Clone the repository
+git clone https://github.com/AbeerOdhabi/smartops_agent.git
+cd smartops_agent
 
-GitHub
+# Create a virtual environment
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux:
+source .venv/bin/activate
 
-https://github.com/AbeerEngineer405
+# Upgrade pip and install dependencies
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
-LinkedIn
+## Configuration
+Copy the example file and edit it only for local overrides:
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+The application loads `backend/.env` without overriding environment variables
+already set by the shell. The only supported settings are
+`SIMILARITY_THRESHOLD` and `SMARTOPS_VECTOR_BACKEND` (`faiss` or `numpy`).
+Never commit `backend/.env` or paste credentials into source files, logs, or
+issue reports.
 
-https://www.linkedin.com/in/abeer-ahmed-17741a284/
+## Running the Service
+```bash
+python -m uvicorn backend.app:app --reload
+```
+The API will be available at `http://127.0.0.1:8000` with Swagger UI at `/docs`.
+
+## Testing
+```bash
+python -m pytest -q
+```
+All tests run with mocked heavy dependencies, so no large model downloads are required.
+
+## Linting & Formatting
+```bash
+python -m ruff check .
+python -m ruff format --check .
+```
+
+These are the same lint, formatting, and test commands used by GitHub Actions.
+---

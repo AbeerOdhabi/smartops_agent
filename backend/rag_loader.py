@@ -1,12 +1,13 @@
 import os
 import pickle
+
 import faiss
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 
-
-PDF_FOLDER = "knowledge_base"
-VECTOR_FOLDER = "vector_store"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PDF_FOLDER = os.path.join(BASE_DIR, "knowledge_base")
+VECTOR_FOLDER = os.path.join(os.path.dirname(BASE_DIR), "vector_store")
 
 os.makedirs(VECTOR_FOLDER, exist_ok=True)
 
@@ -42,10 +43,7 @@ for file_name in os.listdir(PDF_FOLDER):
         chunks = split_text(text)
 
         for chunk in chunks:
-            documents.append({
-                "source": file_name,
-                "text": chunk
-            })
+            documents.append({"source": file_name, "text": chunk})
 
 
 model = SentenceTransformer("all-MiniLM-L6-v2")
