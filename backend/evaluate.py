@@ -1,60 +1,45 @@
-# استيراد json لقراءة ملف الأسئلة
 import json
+from pathlib import Path
 
-# استيراد دالة RAG التي تجيب على السؤال
-from rag_core import ask_smartops
-
-# ==========================================
-# تحميل أسئلة التقييم
-# ==========================================
-
-with open("evaluation_questions.json", "r", encoding="utf-8") as f:
-    test_cases = json.load(f)
+from .rag_core import ask_smartops
 
 
-# ==========================================
-# عدادات النتائج
-# ==========================================
-
-total = len(test_cases)
-correct = 0
+def load_test_cases():
+    questions_path = Path(__file__).with_name("evaluation_questions.json")
+    with questions_path.open(encoding="utf-8") as questions_file:
+        return json.load(questions_file)
 
 
-# ==========================================
-# تشغيل الاختبار
-# ==========================================
+def main():
+    test_cases = load_test_cases()
+    if not test_cases:
+        raise ValueError("No evaluation questions were found.")
 
-for test in test_cases:
-    question = test["question"]
-    expected = test["expected"]
+    correct = 0
+    for test_case in test_cases:
+        question = test_case["question"]
+        expected = test_case["expected"]
+        result = ask_smartops(question)
+        answer = result["answer"]
 
-    # إرسال السؤال للنظام
-    result = ask_smartops(question)
+        print("\n========================")
+        print("Question:", question)
+        print("Expected:", expected)
+        print("Answer:", answer)
 
-    # استخراج الجواب
-    answer = result["answer"]
+        if expected.lower() in answer.lower():
+            print("Result: PASS")
+            correct += 1
+        else:
+            print("Result: FAIL")
 
+    accuracy = correct / len(test_cases) * 100
     print("\n========================")
-    print("Question:", question)
-    print("Expected:", expected)
-    print("Answer:", answer)
-
-    # تقييم بسيط: هل الجواب يحتوي المتوقع؟
-    if expected.lower() in answer.lower():
-        print("Result: PASS ✅")
-        correct += 1
-    else:
-        print("Result: FAIL ❌")
+    print("EVALUATION SUMMARY")
+    print("========================")
+    print(f"Correct: {correct}/{len(test_cases)}")
+    print(f"Accuracy: {accuracy:.2f}%")
 
 
-# ==========================================
-# حساب النتيجة النهائية
-# ==========================================
-
-accuracy = correct / total * 100
-
-print("\n========================")
-print("EVALUATION SUMMARY")
-print("========================")
-print(f"Correct: {correct}/{total}")
-print(f"Accuracy: {accuracy:.2f}%")
+if __name__ == "__main__":
+    main()

@@ -2,6 +2,7 @@
 smartops_agent/tests/test_requests_log.csv
 
 /tests/test_requests_log.csv
+/backend/.env
 
 __pycache__/
 *.py[cod]

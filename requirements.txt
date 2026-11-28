@@ -5,6 +5,7 @@ python-dotenv==1.0.1
 faiss-cpu==1.8.0
 sentence-transformers==3.0.0
 transformers==4.44.0
+pypdf==7.2.0
 # Testing & linting (dev dependencies)
 pytest==8.2.2
 pytest-mock==3.14.0

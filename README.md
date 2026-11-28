@@ -171,7 +171,7 @@ Metrics:
 Run from the repository root:
 
 ```bash
-python backend/evaluate.py
+python -m backend.evaluate
 ```
 
 The API requires a generated local `vector_store/` artifact. Generate the
