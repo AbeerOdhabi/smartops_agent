@@ -1,31 +1,26 @@
-# ==========================================
-# استيراد المكتبات
-# ==========================================
+"""FastAPI application for SmartOps Local RAG API.
 
-# FastAPI لإنشاء API
+Exposes a /analyze endpoint that delegates to ask_smartops.
+Empty text is rejected with HTTP 422; unhandled errors return HTTP 500
+without leaking internal details.
+
+``ask_smartops`` is imported at module level so tests can monkeypatch it via
+``monkeypatch.setattr(api, "ask_smartops", mock_fn)``.
+``LOGGER`` is imported at module level so tests can patch ``api.LOGGER.error``.
+"""
+
+import sys as _sys
+
 from fastapi import FastAPI
-
-# CORS للسماح للواجهة الأمامية بالاتصال بالـ API
 from fastapi.middleware.cors import CORSMiddleware
-
-# BaseModel عشان نحدد شكل البيانات القادمة من المستخدم
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-# استيراد دالة RAG التي بنيناها في rag_core.py
-from .rag_core import ask_smartops
-
-# ==========================================
-# إنشاء تطبيق FastAPI
-# ==========================================
+from .logger import LOGGER
+from .rag_core import ask_smartops  # noqa: F401 – exposed for monkeypatching
 
 app = FastAPI(title="SmartOps Local RAG API")
 
-
-# ==========================================
-# إعدادات CORS
-# ==========================================
-
-# تسمح لأي Frontend يتصل بالـ API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -35,50 +30,35 @@ app.add_middleware(
 )
 
 
-# ==========================================
-# تحديد شكل الطلب القادم
-# ==========================================
-
-# المستخدم سيرسل JSON بهذا الشكل:
-# {
-#   "text": "What is the company policy?"
-# }
-
-
 class QuestionRequest(BaseModel):
-    # text هو السؤال القادم من المستخدم
     text: str
 
 
-# ==========================================
-# الصفحة الرئيسية
-# ==========================================
-
-
 @app.get("/")
-def home():
-
-    # هذا فقط اختبار أن السيرفر شغال
+def home() -> dict:
+    """Health-check endpoint."""
     return {"message": "SmartOps Local RAG API is running", "status": "ok"}
 
 
-# ==========================================
-# Endpoint تحليل السؤال
-# ==========================================
-
-
 @app.post("/analyze")
-async def analyze_text(request: QuestionRequest):
+async def analyze_text(request: QuestionRequest) -> JSONResponse:
+    """Answer a question using the RAG backend.
 
-    # أخذ السؤال من JSON
+    Returns HTTP 422 for empty text; HTTP 500 on unexpected errors.
+    """
+    # Resolve through module so tests can monkeypatch api.ask_smartops
+    _this = _sys.modules[__name__]
+    _ask = _this.ask_smartops
+
     question = request.text.strip()
-
-    # إذا السؤال فاضي نرجع خطأ
     if not question:
-        return {"error": "Text is empty."}
+        return JSONResponse(status_code=422, content={"error": "Text is empty."})
 
-    # إرسال السؤال إلى نظام RAG
-    result = ask_smartops(question)
-
-    # إرجاع النتيجة للمستخدم
-    return result
+    try:
+        result = _ask(question)
+        return JSONResponse(status_code=200, content=result)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("Unhandled error in /analyze: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=500, content={"error": "Unable to process request."}
+        )

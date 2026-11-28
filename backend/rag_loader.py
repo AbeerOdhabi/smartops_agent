@@ -5,8 +5,9 @@ import faiss
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 
-PDF_FOLDER = "knowledge_base"
-VECTOR_FOLDER = "vector_store"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PDF_FOLDER = os.path.join(BASE_DIR, "knowledge_base")
+VECTOR_FOLDER = os.path.join(os.path.dirname(BASE_DIR), "vector_store")
 
 os.makedirs(VECTOR_FOLDER, exist_ok=True)
 

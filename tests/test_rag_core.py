@@ -1,5 +1,6 @@
 import os
 import sys
+from unittest.mock import Mock
 
 # Ensure the repository root is in sys.path for imports
 repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -43,7 +44,7 @@ class MockLLMModel:
 
 
 # Test that a successful request returns expected keys and uses cached resources only once
-def test_ask_smartops_success(monkeypatch):
+def test_ask_smartops_success(monkeypatch, tmp_path):
     load_faiss_calls = []
     load_docs_calls = []
     load_embed_calls = []
@@ -75,10 +76,9 @@ def test_ask_smartops_success(monkeypatch):
     )
 
     # Ensure the log file is isolated for the test
-    tmp_log = os.path.join(os.path.dirname(__file__), "test_requests_log.csv")
-    rag_core.LOG_FILE = tmp_log
-    if os.path.exists(tmp_log):
-        os.remove(tmp_log)
+    tmp_log = str(tmp_path / "requests_log.csv")
+    monkeypatch.setattr(rag_core, "LOG_FILE", tmp_log)
+    monkeypatch.setattr(rag_core, "LOGGER", Mock())
 
     # First call – should trigger all loaders
     result1 = rag_core.ask_smartops("test question")
@@ -111,7 +111,7 @@ def test_ask_smartops_success(monkeypatch):
 
 
 # Test that guardrail triggers when similarity distance exceeds threshold
-def test_ask_smartops_guardrail(monkeypatch):
+def test_ask_smartops_guardrail(monkeypatch, tmp_path):
     # Force a high distance
     class HighDistFAISS:
         def __init__(self):
@@ -129,11 +129,12 @@ def test_ask_smartops_guardrail(monkeypatch):
         rag_core, "_load_llm", lambda: (MockTokenizer(), MockLLMModel())
     )
 
-    rag_core.settings.similarity_threshold = 1.0  # lower than the mocked distance
-    tmp_log = os.path.join(os.path.dirname(__file__), "test_requests_log.csv")
-    rag_core.LOG_FILE = tmp_log
-    if os.path.exists(tmp_log):
-        os.remove(tmp_log)
+    monkeypatch.setattr(
+        rag_core.settings, "similarity_threshold", 1.0
+    )  # lower than the mocked distance
+    tmp_log = str(tmp_path / "requests_log.csv")
+    monkeypatch.setattr(rag_core, "LOG_FILE", tmp_log)
+    monkeypatch.setattr(rag_core, "LOGGER", Mock())
 
     result = rag_core.ask_smartops("question")
     assert result["answer"] == "I don't have enough information."

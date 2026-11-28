@@ -6,3 +6,4 @@ smartops_agent/tests/test_requests_log.csv
 __pycache__/
 *.py[cod]
 /logs/
+vector_store/

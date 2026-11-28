@@ -34,6 +34,7 @@ The system is designed to reduce hallucinations by combining:
 - CSV Logging
 - Evaluation Script
 - Latency Measurement
+- Pure-NumPy vector backend for environments without FAISS native libraries
 
 ---
 
@@ -110,7 +111,7 @@ backend/
 
 ├── rag_qa.py
 
-├── evaluation.py
+├── evaluate.py
 
 ├── evaluation_questions.json
 
@@ -164,11 +165,21 @@ Metrics:
 - Pass / Fail
 - Ground Truth Comparison
 
-Run
+Run from the repository root:
 
 ```bash
-python evaluation.py
+python backend/evaluate.py
 ```
+
+The API requires a generated local `vector_store/` artifact. Generate the
+FAISS artifacts from the checked-in PDFs with:
+
+```bash
+python backend/rag_loader.py
+```
+
+For environments without FAISS, set `SMARTOPS_VECTOR_BACKEND=numpy` and
+provide the NumPy vector-store artifacts expected by `backend/numpy_backend.py`.
 
 ---
 
@@ -189,6 +200,17 @@ Logs are stored inside:
 ```
 logs/requests_log.csv
 ```
+
+The committed application audit log contains only sanitized metadata. Generated
+logs, vector stores, caches, and environment files are ignored by Git.
+
+## Verification status
+
+The current local verification passes **Ruff and 21 Pytest tests**. Tests cover
+the FastAPI boundary, error handling, lazy resource caching, guardrails,
+NumPy vector loading/search, and request logging. A full model-backed inference
+run depends on the local embedding/FLAN-T5 model downloads and generated
+vector-store artifacts; it was not claimed as part of the lightweight test run.
 
 ---
 

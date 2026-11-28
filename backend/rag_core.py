@@ -1,13 +1,18 @@
 """RAG core utilities for SmartOps Agent.
 
-- Lazy‑loads FAISS index, documents, embedding model, and LLM only on first use.
-- Caches loaded resources for subsequent calls to avoid re‑loading.
-- Provides `ask_smartops` which performs embedding, similarity search, guard‑rail check,
-  LLM generation, and structured logging without exposing raw content.
-- Heavy dependencies are imported inside helper functions so unit tests can mock them
-  without needing the actual packages installed.
-- WARNING: The document pickle file is loaded from a trusted local source only. Do not
-  place untrusted data here, as `pickle` can execute arbitrary code.
+- Lazy-loads the vector index, documents, embedding model, and LLM on first use.
+- Caches all resources after the first call.
+- Supports two vector backends, selected via SMARTOPS_VECTOR_BACKEND env var:
+    ``faiss``  (default, requires faiss-cpu package)
+    ``numpy``  (pure NumPy, no native libs needed)
+- Uses squared L2 distance (compatible with faiss.IndexFlatL2).
+- Provides ``ask_smartops`` which embeds the query, searches, checks the
+  guard-rail threshold, generates an answer with FLAN-T5, and writes a
+  sanitised CSV audit log.
+
+WARNING: The document pickle file (used by the FAISS path) is loaded from a
+trusted local source only.  Do NOT place untrusted data there, as ``pickle``
+can execute arbitrary code.
 """
 
 import csv
@@ -18,12 +23,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-# Local imports
 from .config import settings
 from .logger import LOGGER
 
 # ---------------------------------------------------------------------------
-# Logging helper – writes a CSV audit trail and emits a JSON log entry.
+# Audit log (CSV) – deliberately omits raw question and answer text.
 # ---------------------------------------------------------------------------
 LOG_FOLDER = "logs"
 LOG_FILE = os.path.join(LOG_FOLDER, "requests_log.csv")
@@ -31,11 +35,7 @@ os.makedirs(LOG_FOLDER, exist_ok=True)
 
 
 def log_request(sources: list[str], latency_seconds: float) -> None:
-    """Append a request record to the CSV log and emit a structured log.
-
-    Both the CSV and JSON logs deliberately omit the raw question, answer, and any
-    document content to avoid leaking potentially sensitive information.
-    """
+    """Append a sanitised request record to the CSV log."""
     file_exists = os.path.isfile(LOG_FILE)
     with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
@@ -55,31 +55,43 @@ def log_request(sources: list[str], latency_seconds: float) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Lazy resource loading with module‑level caching.
+# Filesystem paths for the vector store
 # ---------------------------------------------------------------------------
 _DATA_DIR = Path(__file__).resolve().parent.parent / "vector_store"
+
+# FAISS paths
 _INDEX_PATH = _DATA_DIR / "index.faiss"
 _DOCS_PATH = _DATA_DIR / "documents.pkl"
 
-_faiss_index: Any = None
+# ---------------------------------------------------------------------------
+# Module-level cache for lazy-loaded resources
+# ---------------------------------------------------------------------------
+_index: Any = None          # NumpyIndex or faiss.Index
 _documents: list[dict[str, Any]] = []
 _embedding_model: Any = None
 _tokenizer: Any = None
 _llm_model: Any = None
 
 
+# ---------------------------------------------------------------------------
+# Individual lazy loaders (kept separate so tests can monkeypatch each one)
+# ---------------------------------------------------------------------------
+
 def _load_faiss_index() -> Any:
-    global _faiss_index
-    if _faiss_index is not None:
-        return _faiss_index
+    global _index
+    if _index is not None:
+        return _index
     if not _INDEX_PATH.is_file():
         raise FileNotFoundError(f"FAISS index file not found at {_INDEX_PATH}")
     try:
         import faiss
     except ImportError as exc:
-        raise ImportError("faiss-cpu library is required for SmartOps Agent") from exc
-    _faiss_index = faiss.read_index(str(_INDEX_PATH))
-    return _faiss_index
+        raise ImportError(
+            "faiss-cpu is required for the FAISS backend. "
+            "Set SMARTOPS_VECTOR_BACKEND=numpy to use the NumPy backend instead."
+        ) from exc
+    _index = faiss.read_index(str(_INDEX_PATH))
+    return _index
 
 
 def _load_documents() -> list[dict[str, Any]]:
@@ -94,17 +106,17 @@ def _load_documents() -> list[dict[str, Any]]:
 
 
 def _load_embedding_model() -> Any:
-    global embedding_model
-    if embedding_model is not None:
-        return embedding_model
+    global _embedding_model
+    if _embedding_model is not None:
+        return _embedding_model
     try:
         from sentence_transformers import SentenceTransformer
     except ImportError as exc:
         raise ImportError(
-            "sentence_transformers library is required for embeddings"
+            "sentence_transformers is required for embedding generation."
         ) from exc
-    embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
-    return embedding_model
+    _embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
+    return _embedding_model
 
 
 def _load_llm() -> tuple[Any, Any]:
@@ -115,7 +127,7 @@ def _load_llm() -> tuple[Any, Any]:
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
     except ImportError as exc:
         raise ImportError(
-            "transformers library is required for LLM generation"
+            "transformers is required for LLM text generation."
         ) from exc
     model_name = "google/flan-t5-small"
     _tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -123,50 +135,69 @@ def _load_llm() -> tuple[Any, Any]:
     return _tokenizer, _llm_model
 
 
-# ---------------------------------------------------------------------------
-# Core function
-# ---------------------------------------------------------------------------
-def ask_smartops(question: str) -> dict[str, Any]:
-    """Answer a user question using Retrieval‑Augmented Generation.
+def _load_numpy_index_and_docs() -> tuple[Any, list[dict[str, Any]]]:
+    """Load index and documents via the NumPy backend (cached into module globals)."""
+    global _index, _documents
+    if _index is not None and _documents:
+        return _index, _documents
+    from .numpy_backend import load_numpy_backend  # local import to allow mocking
+    _index, _documents = load_numpy_backend(_DATA_DIR)
+    return _index, _documents
 
-    Resources are loaded lazily and cached after the first call. Errors are raised
-    with clear messages if required files or packages are missing.
+
+# ---------------------------------------------------------------------------
+# Core public function
+# ---------------------------------------------------------------------------
+
+def ask_smartops(question: str) -> dict[str, Any]:
+    """Answer *question* using Retrieval-Augmented Generation.
+
+    Resources are loaded lazily and cached after the first call.
+    The active vector backend is controlled by the ``SMARTOPS_VECTOR_BACKEND``
+    environment variable (``faiss`` or ``numpy``).
     """
     start_time = time.time()
 
-    # Load resources (cached on subsequent calls)
-    index = _load_faiss_index()
-    documents = _load_documents()
-    embedding = _load_embedding_model()
-    tokenizer, llm_model = _load_llm()
+    # --- Load index & documents (backend-agnostic) ---
+    backend = settings.vector_backend
+    if backend == "numpy":
+        index, documents = _load_numpy_index_and_docs()
+    else:
+        index = _load_faiss_index()
+        documents = _load_documents()
 
-    # Embed query and search
-    question_embedding = embedding.encode([question])
     if index.ntotal == 0:
-        raise ValueError("FAISS index is empty – cannot perform similarity search")
-    distances, indices = index.search(question_embedding, k=2)
-    # Filter out invalid neighbours and protect against out‑of‑range indices
+        raise ValueError("Vector index is empty – cannot perform similarity search")
+
+    # --- Embed query ---
+    embedding_model = _load_embedding_model()
+    query_vec = embedding_model.encode([question])
+
+    # --- Search ---
+    distances, indices = index.search(query_vec, k=2)
+
+    # Filter out invalid (-1) or out-of-range indices
     valid_pairs: list[tuple[float, int]] = []
     for d, i in zip(distances[0], indices[0]):
-        if i == -1:
+        if int(i) < 0 or int(i) >= len(documents):
             continue
-        if i >= len(documents):
-            continue
-        valid_pairs.append((d, i))
+        valid_pairs.append((float(d), int(i)))
+
     if not valid_pairs:
-        raise ValueError("FAISS search returned no valid neighbours")
+        raise ValueError("Vector search returned no valid neighbours")
+
     best_distance, _ = min(valid_pairs, key=lambda p: p[0])
 
-    # Build context from retrieved documents
+    # --- Build context ---
     context = ""
     sources: list[str] = []
     for _, idx in valid_pairs:
         doc = documents[idx]
         context += doc["text"] + "\n"
         sources.append(doc["source"])
-    unique_sources = list(set(sources))
+    unique_sources = list(dict.fromkeys(sources))  # preserves order, deduplicates
 
-    # Guardrail – similarity threshold
+    # --- Guard-rail ---
     if best_distance > settings.similarity_threshold:
         answer = "I don't have enough information."
         latency_seconds = round(time.time() - start_time, 3)
@@ -179,24 +210,21 @@ def ask_smartops(question: str) -> dict[str, Any]:
             "similarity_distance": best_distance,
         }
 
-    # Prompt and LLM generation
-    prompt = f"""You are SmartOps Agent.
+    # --- LLM generation ---
+    tokenizer, llm_model = _load_llm()
 
-    Rules:
-    1. Answer only using the provided context.
-    2. If the answer is not clearly found in the context, say exactly:
-       I don't have enough information.
-    3. Do not make assumptions.
-    4. Do not give advice outside company documents.
-
-    Context:
-    {context}
-
-    Question:
-    {question}
-
-    Answer:
-    """
+    prompt = (
+        "You are SmartOps Agent.\n\n"
+        "Rules:\n"
+        "1. Answer only using the provided context.\n"
+        "2. If the answer is not clearly found in the context, say exactly: "
+        "I don't have enough information.\n"
+        "3. Do not make assumptions.\n"
+        "4. Do not give advice outside company documents.\n\n"
+        f"Context:\n{context}\n\n"
+        f"Question:\n{question}\n\n"
+        "Answer:"
+    )
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True)
     outputs = llm_model.generate(**inputs, max_new_tokens=80)
     answer = tokenizer.decode(outputs[0], skip_special_tokens=True)
