@@ -8,7 +8,9 @@ AI-powered Retrieval-Augmented Generation (RAG) system for answering company pol
 
 SmartOps is a local AI assistant built with Retrieval-Augmented Generation (RAG).
 
-Instead of relying only on a Large Language Model (LLM), SmartOps retrieves relevant company documents using FAISS vector search before generating an answer.
+Instead of relying only on a Large Language Model (LLM), SmartOps retrieves
+relevant local documents using FAISS or a pure-NumPy vector backend before
+generating an answer.
 
 The system is designed to reduce hallucinations by combining:
 
@@ -24,7 +26,7 @@ The system is designed to reduce hallucinations by combining:
 # Features
 
 - Local RAG Pipeline
-- FAISS Vector Search
+- FAISS or pure-NumPy vector search
 - Sentence Transformer Embeddings
 - Local FLAN-T5 Model
 - FastAPI REST API
@@ -51,7 +53,7 @@ The system is designed to reduce hallucinations by combining:
            (Embeddings)
                   │
                   ▼
-             FAISS Search
+       FAISS / NumPy Search
                   │
                   ▼
         Retrieved Documents
@@ -83,6 +85,7 @@ Similarity Good       Similarity Poor
 | Python | Programming Language |
 | FastAPI | REST API |
 | FAISS | Vector Database |
+| NumPy | Optional pure-Python vector search backend |
 | Sentence Transformers | Embeddings |
 | FLAN-T5 | Local LLM |
 | Transformers | HuggingFace Models |
@@ -243,63 +246,57 @@ I don't have enough information.
 
 ---
 
-# Author
+# Maintainer
 
-Abeer Ahmed Odhabi
-
-AI Engineer
-
-GitHub
-
-https://github.com/AbeerEngineer405
-
-LinkedIn
-
-https://www.linkedin.com/in/abeer-ahmed-17741a284/
+[Abeer Odhabi](https://github.com/AbeerOdhabi)
 
 ---
 ## Setup & Installation
 ```bash
-# Clone the repository (if not already cloned)
-git clone <repo-url>
+# Clone the repository
+git clone https://github.com/AbeerOdhabi/smartops_agent.git
 cd smartops_agent
 
 # Create a virtual environment
-python -m venv venv
-venv\Scripts\activate   # on Windows PowerShell
-# or: source venv/bin/activate  # on Unix
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux:
+source .venv/bin/activate
 
 # Upgrade pip and install dependencies
 python -m pip install --upgrade pip
-pip install -r requirements.txt
-# Optional dev tools for linting and testing
-pip install pytest ruff black
+python -m pip install -r requirements.txt
 ```
 
 ## Configuration
-Copy the example file and edit as needed:
-```bash
-cp backend/.env.example backend/.env
-# Edit backend/.env to add any real tokens if you plan to use external services.
+Copy the example file and edit it only for local overrides:
+```powershell
+Copy-Item backend/.env.example backend/.env
 ```
-The example contains only safe placeholder values and will be ignored by Git because `.env` is listed in `.gitignore`.
+The application loads `backend/.env` without overriding environment variables
+already set by the shell. The only supported settings are
+`SIMILARITY_THRESHOLD` and `SMARTOPS_VECTOR_BACKEND` (`faiss` or `numpy`).
+Never commit `backend/.env` or paste credentials into source files, logs, or
+issue reports.
 
 ## Running the Service
 ```bash
-uvicorn backend.app:app --reload
+python -m uvicorn backend.app:app --reload
 ```
 The API will be available at `http://127.0.0.1:8000` with Swagger UI at `/docs`.
 
 ## Testing
 ```bash
-pytest -q
+python -m pytest -q
 ```
 All tests run with mocked heavy dependencies, so no large model downloads are required.
 
 ## Linting & Formatting
 ```bash
-ruff .   # lint
-black --check .   # formatting check
+python -m ruff check .
+python -m ruff format --check .
 ```
-These commands are also executed by the GitHub Actions CI workflow.
+
+These are the same lint, formatting, and test commands used by GitHub Actions.
 ---

@@ -66,7 +66,7 @@ _DOCS_PATH = _DATA_DIR / "documents.pkl"
 # ---------------------------------------------------------------------------
 # Module-level cache for lazy-loaded resources
 # ---------------------------------------------------------------------------
-_index: Any = None          # NumpyIndex or faiss.Index
+_index: Any = None  # NumpyIndex or faiss.Index
 _documents: list[dict[str, Any]] = []
 _embedding_model: Any = None
 _tokenizer: Any = None
@@ -76,6 +76,7 @@ _llm_model: Any = None
 # ---------------------------------------------------------------------------
 # Individual lazy loaders (kept separate so tests can monkeypatch each one)
 # ---------------------------------------------------------------------------
+
 
 def _load_faiss_index() -> Any:
     global _index
@@ -126,9 +127,7 @@ def _load_llm() -> tuple[Any, Any]:
     try:
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
     except ImportError as exc:
-        raise ImportError(
-            "transformers is required for LLM text generation."
-        ) from exc
+        raise ImportError("transformers is required for LLM text generation.") from exc
     model_name = "google/flan-t5-small"
     _tokenizer = AutoTokenizer.from_pretrained(model_name)
     _llm_model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
@@ -141,6 +140,7 @@ def _load_numpy_index_and_docs() -> tuple[Any, list[dict[str, Any]]]:
     if _index is not None and _documents:
         return _index, _documents
     from .numpy_backend import load_numpy_backend  # local import to allow mocking
+
     _index, _documents = load_numpy_backend(_DATA_DIR)
     return _index, _documents
 
@@ -148,6 +148,7 @@ def _load_numpy_index_and_docs() -> tuple[Any, list[dict[str, Any]]]:
 # ---------------------------------------------------------------------------
 # Core public function
 # ---------------------------------------------------------------------------
+
 
 def ask_smartops(question: str) -> dict[str, Any]:
     """Answer *question* using Retrieval-Augmented Generation.

@@ -108,7 +108,5 @@ def load_numpy_backend(
     vectors = load_numpy_vectors(vector_dir)
     docs = load_metadata(vector_dir)
     if vectors.shape[0] != len(docs):
-        raise ValueError(
-            "Number of vectors does not match number of metadata entries"
-        )
+        raise ValueError("Number of vectors does not match number of metadata entries")
     return NumpyIndex(vectors), docs

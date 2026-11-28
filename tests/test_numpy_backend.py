@@ -21,6 +21,7 @@ from backend.numpy_backend import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_store(tmp_path, n: int = 4, dim: int = 8) -> tuple:
     """Create a temporary vector store and return (vector_dir, vectors, docs)."""
     rng = np.random.default_rng(seed=42)
@@ -37,6 +38,7 @@ def _make_store(tmp_path, n: int = 4, dim: int = 8) -> tuple:
 # ---------------------------------------------------------------------------
 # NumpyIndex.search
 # ---------------------------------------------------------------------------
+
 
 class TestNumpyIndex:
     def test_search_returns_correct_shape(self):
@@ -96,6 +98,7 @@ class TestNumpyIndex:
 # File loading
 # ---------------------------------------------------------------------------
 
+
 class TestFileLoading:
     def test_load_numpy_vectors_allow_pickle_false(self, tmp_path):
         """Vectors must load successfully without pickle."""
@@ -126,6 +129,7 @@ class TestFileLoading:
 # ---------------------------------------------------------------------------
 # load_numpy_backend
 # ---------------------------------------------------------------------------
+
 
 class TestLoadNumpyBackend:
     def test_loads_successfully(self, tmp_path):

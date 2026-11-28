@@ -36,6 +36,7 @@ class _Req:
 # GET /  (home)
 # ---------------------------------------------------------------------------
 
+
 def test_home():
     result = api.home()
     assert result["status"] == "ok"
@@ -45,6 +46,7 @@ def test_home():
 # ---------------------------------------------------------------------------
 # POST /analyze – success path
 # ---------------------------------------------------------------------------
+
 
 def test_analyze_success(monkeypatch):
     calls = []
@@ -59,6 +61,7 @@ def test_analyze_success(monkeypatch):
     assert response.status_code == 200
     assert response.body  # JSON body must be non-empty
     import json
+
     body = json.loads(response.body)
     assert body["answer"] == "Mock answer"
     assert calls == ["Test question"]
@@ -67,6 +70,7 @@ def test_analyze_success(monkeypatch):
 # ---------------------------------------------------------------------------
 # POST /analyze – empty text must return 422
 # ---------------------------------------------------------------------------
+
 
 def test_analyze_empty_text(monkeypatch):
     def unexpected_call(question: str):
@@ -77,6 +81,7 @@ def test_analyze_empty_text(monkeypatch):
     response = _run(api.analyze_text(_Req("   ")))
     assert response.status_code == 422
     import json
+
     body = json.loads(response.body)
     assert body["error"] == "Text is empty."
 
@@ -84,6 +89,7 @@ def test_analyze_empty_text(monkeypatch):
 # ---------------------------------------------------------------------------
 # POST /analyze – internal error must return 500 without leaking details
 # ---------------------------------------------------------------------------
+
 
 def test_analyze_internal_error(monkeypatch):
     def fail(question: str):
@@ -96,6 +102,7 @@ def test_analyze_internal_error(monkeypatch):
     response = _run(api.analyze_text(_Req("Test question")))
     assert response.status_code == 500
     import json
+
     body = json.loads(response.body)
     assert body == {"error": "Unable to process request."}
     # Logger must have been called (not silently swallowed)
